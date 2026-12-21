@@ -712,10 +712,6 @@ func (p *Proxy) buildCredentialRequest(
 	if err != nil {
 		return req, err
 	}
-	if !cred.IsProxyLike() && strings.HasSuffix(req.path, "/chat/completions") &&
-		(isDeepSeekModel(req.realModelID) || isDeepSeekModel(modelID)) {
-		req.body = openai.FillMissingReasoningContent(req.body)
-	}
 	return p.applyForceStream(req, streaming, cred, r, forceStreamForTTFTDisabled), nil
 }
 
