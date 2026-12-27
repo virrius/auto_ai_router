@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIR: не держать запрос в памяти</title>
+<meta name="claude:search" content="Мини-отчёт о правке роутера AIR: большой запрос живёт в памяти, только пока его можно отправить повторно. Схемы, таблица случаев, изменения по файлам и проверки.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@600&display=swap">
+<style>
+:root{--measure:none;color-scheme:dark;--bg:#090b0a;--paper:#161a19;--ink:#eef2f0;--ink-2:#c2cbc7;--muted:#8b9692;--line:#2d3633;--sage:#2a3330;--soft:#1b211f;--red:#ee6159;--red-dim:#a8433c;--red-soft:#3a1513;--f-display:"Unbounded","Golos Text",system-ui,sans-serif;--f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body)}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 16px 80px;display:grid;gap:44px}
+h1{font:600 clamp(26px,3.6vw,36px)/1.1 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font:700 21px/1.3 var(--f-body);margin:0;text-wrap:balance}
+h3{font:600 15px/1.4 var(--f-body);margin:0}
+p{margin:0;max-width:var(--measure)}
+h2,.brief,.list,.steps,.fields,.time,.tree{max-width:var(--measure)}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+section{display:grid;gap:14px}
+.wrap>*,section>*,[data-panel]>*,details>.in>*{min-width:0}
+.lead{color:var(--ink-2)}
+
+/* шапка */
+.meta{font:500 12px var(--f-mono);letter-spacing:.06em;color:var(--muted)}
+header{display:grid;gap:12px}
+
+/* суть отчёта: всё под одной красной чертой */
+.brief{border-left:3px solid var(--red);padding:2px 0 2px 22px;display:grid;gap:14px}
+.brief-lead{font-weight:700;font-size:18px;line-height:1.45}
+.points{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.points>li{position:relative;padding-left:20px}
+.points>li::before{content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;background:var(--red-dim)}
+
+/* спойлер: красный треугольник, без рамки */
+summary{cursor:pointer;padding:4px 0;font-weight:600;list-style:none;display:flex;gap:10px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:0;height:0;border-left:7px solid var(--red);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+details>.in{margin:8px 0 4px 3px;padding-left:17px;border-left:1px solid var(--line);display:grid;gap:12px}
+
+/* оглавление */
+.toc{margin:0;padding:0;list-style:none;display:grid;gap:4px;counter-reset:t}
+.toc li{counter-increment:t}
+.toc a{text-decoration:none;display:flex;gap:12px;padding:3px 0}
+.toc a::before{content:counter(t,decimal-leading-zero);font:500 12px/1.9 var(--f-mono);color:var(--muted)}
+.toc a:hover{color:var(--red)}
+
+/* вкладки */
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
+.tabs button{all:unset;cursor:pointer;padding:10px 0;font-weight:500;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--red)}
+.tabs button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+[data-panel]{display:grid;gap:44px}
+[data-panel][hidden]{display:none}
+
+/* методика и поля */
+.fields{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:8px 22px}
+.fields dt{color:var(--muted)}
+.fields dd{margin:0}
+@media (max-width:560px){.fields{grid-template-columns:1fr;gap:2px}.fields dd{margin-bottom:8px}}
+
+/* таблица и статус */
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{padding-left:0}
+th{font:500 13px var(--f-body);color:var(--muted);border-bottom-color:var(--muted)}
+td.n,th.n{text-align:right}
+td.n{font-family:var(--f-mono);white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--sage);color:var(--ink)}
+.pill.bad{background:var(--red-soft);color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.pill.part{box-shadow:inset 0 0 0 1px var(--ink)}
+.pill.off{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+
+/* список, вложенный список, источники */
+.list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.list>li{padding-left:20px;position:relative}
+.list>li::before{content:"";position:absolute;left:2px;top:.72em;width:8px;height:1px;background:var(--red)}
+.tree{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.tree>li>b{display:block;font:500 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.tree ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.tree ul li{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tree ul li span{color:var(--ink-2)}
+@media (max-width:560px){.tree ul li{grid-template-columns:1fr;gap:0}}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:20px 1fr;gap:0}
+.steps li::before{content:counter(s);font:500 13px/1.9 var(--f-mono);color:var(--red)}
+.steps small{display:block;color:var(--ink-2);font-size:15px}
+
+/* таймлайн */
+.time{margin:0;padding:0;list-style:none;display:grid}
+.time li{display:grid;grid-template-columns:96px 1fr;gap:18px;padding:0 0 16px 0;position:relative}
+.time li>time{font:500 13px/1.9 var(--f-mono);color:var(--muted);text-align:right}
+.time li>div{border-left:1px solid var(--line);padding-left:18px;position:relative}
+.time li>div::before{content:"";position:absolute;left:-4px;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.time li.focus>div::before{background:var(--red)}
+.time li:last-child{padding-bottom:0}
+
+/* рисунок: график или схема */
+figure{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:18px 20px;display:grid;gap:4px;overflow-x:auto}
+figure>svg{min-width:560px}
+figure>b{font-weight:600;font-size:17px}
+figure>small{color:var(--muted);font-size:13px}
+.cap{margin:0 0 -6px;font-size:13px;color:var(--muted)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--f-body);fill:var(--ink);font-size:14px}
+svg .m{fill:var(--muted);font-size:12px}
+svg .box{fill:var(--paper);stroke:var(--ink-2);stroke-width:1.2}
+svg .focus{fill:var(--red-soft);stroke:var(--red)}
+svg .zone{fill:none;stroke:var(--line);stroke-dasharray:5 5}
+svg .ar{stroke:var(--muted);stroke-width:1.3;fill:none;marker-end:url(#arrow)}
+
+/* холст: зум, перетаскивание, полный экран */
+.canvas{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:6px;cursor:grab;touch-action:none}
+.canvas.drag{cursor:grabbing}
+.canvas-in{transform-origin:0 0;padding:46px 20px 18px}
+.canvas-bar{position:absolute;right:8px;top:8px;display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px;z-index:2}
+.canvas-bar button{all:unset;cursor:pointer;font:500 13px var(--f-mono);padding:4px 9px;border-radius:4px;color:var(--ink-2)}
+.canvas-bar button:hover{background:var(--line);color:var(--ink)}
+.canvas-bar button:focus-visible,.choice-bar button:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.canvas.full{position:fixed;inset:0;z-index:1000;border-radius:0;border:0}
+
+/* код и пример */
+pre{margin:0;background:var(--soft);border-radius:6px;padding:14px 16px;overflow-x:auto;font:13px/1.5 var(--f-mono)}
+
+/* вложенный отчёт: свёрнутым — название и промежуточный вывод */
+details.sub{border:1px solid var(--line);border-radius:8px}
+details.sub>summary{padding:14px 18px;font-weight:400;align-items:flex-start}
+details.sub>summary::before{margin-top:.5em}
+.sub-t{display:grid;gap:4px;min-width:0}
+.sub-t>b{font-weight:600}
+.sub-t>span{color:var(--ink-2)}
+details.sub>.in{margin:0;padding:16px 18px 20px 35px;border-left:0;border-top:1px solid var(--line);gap:14px}
+details.sub>.in>h3:not(:first-child){margin-top:8px}
+@media (max-width:560px){details.sub>.in{padding-left:18px}}
+
+/* термин с подсказкой, пометка гипотезы */
+.term{border-bottom:1px dotted var(--muted);cursor:help;position:relative}
+.term:hover::after,.term:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:max-content;max-width:300px;background:var(--ink);color:var(--bg);font:400 13px/1.4 var(--f-body);padding:8px 10px;border-radius:6px}
+.hyp{font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--red);margin-right:6px}
+
+/* блок на выбор (только в черновике) */
+.choice{display:grid;gap:10px}
+.choice-bar{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--muted)}
+.choice-bar button{all:unset;cursor:pointer;padding:2px 0;border-bottom:1px solid transparent}
+.choice-bar button:hover{color:var(--ink)}
+.choice-bar button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--red)}
+.choice>[data-opt][hidden]{display:none}
+.choice-copy{position:fixed;right:16px;bottom:16px;z-index:900;background:var(--paper);color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:500 12px var(--f-body);cursor:pointer}
+.choice-copy:hover{color:var(--ink);border-color:var(--muted)}
+</style>
+</head><body>
+<div class="wrap">
+<header>
+  <span class="meta">27.12.2026</span>
+  <h1>AIR: не держать запрос в памяти, пока идёт ответ</h1>
+</header>
+<div class="brief">
+  <p class="brief-lead">AIR держит большой запрос в памяти, только пока ещё может отправить его повторно. Для клиента ничего не меняется.</p>
+  <ul class="points">
+    <li>Правило одно для Core01 и proxy01. Дольше обычного запрос держат три случая, все известны заранее.</li>
+    <li>Включается опцией <code>release_request_body</code>, по умолчанию выключена.</li>
+    <li>Черновик PR: <a href="https://github.com/MiXaiLL76/auto_ai_router/pull/559">#559</a>.</li>
+  </ul>
+</div>
+
+<section id="when">
+  <h2>Когда запрос лежит в памяти</h2>
+  <p class="lead">Запрос нужен, пока провайдер не начал отвечать: до этого AIR может отправить его заново. Дальше он почти всегда лежит впустую.</p>
+  <figure>
+    <b>После правки запрос уходит из памяти с началом ответа</b>
+    <small>Схема, не в масштабе времени</small>
+    <svg viewBox="0 0 900 215" role="img" aria-label="Сейчас запрос лежит в памяти до конца ответа, после правки до начала ответа">
+      <line x1="130" y1="50" x2="130" y2="190" stroke="var(--line)"/><line x1="270" y1="50" x2="270" y2="190" stroke="var(--line)"/>
+      <line x1="410" y1="50" x2="410" y2="190" stroke="var(--line)"/><line x1="870" y1="50" x2="870" y2="190" stroke="var(--line)"/>
+      <text class="m" x="130" y="22">запрос</text><text class="m" x="130" y="40">пришёл</text>
+      <text class="m" x="270" y="22">отправлен</text><text class="m" x="270" y="40">провайдеру</text>
+      <text class="m" x="410" y="22">провайдер</text><text class="m" x="410" y="40">начал отвечать</text>
+      <text class="m" x="870" y="22" text-anchor="end">ответ</text><text class="m" x="870" y="40" text-anchor="end">закончен</text>
+      <text x="0" y="90">Сейчас</text><rect x="130" y="68" width="740" height="36" rx="4" fill="var(--muted)" opacity=".45"/><text x="146" y="91">весь запрос</text>
+      <text x="0" y="158">С опцией</text><rect x="130" y="136" width="280" height="36" rx="4" fill="var(--red)"/><text x="146" y="159" style="fill:#fff">весь запрос</text>
+      <line x1="410" y1="154" x2="870" y2="154" stroke="var(--red)" stroke-width="2" stroke-dasharray="4 6"/><text class="m" x="426" y="146">только число токенов</text>
+    </svg>
+  </figure>
+  <p>Замер в тесте, запрос 16 МБ: без опции во время ответа занято лишних 16 МБ, с опцией — 0. Так в форматах Chat, Responses и Messages, на Core01, на proxy01 и с мастер-ключом.</p>
+  <p><span class="hyp">Расчёт</span>При запросах по 1,2 МБ, 30 запросах в секунду и ответах по 60 секунд каждый узел сейчас держит около 2,2 ГБ уже отправленных запросов. Под нагрузкой правку не гоняли.</p>
+</section>
+
+<section id="how">
+  <h2>Откуда AIR знает, что повтора уже не будет</h2>
+  <p class="lead">Он не угадывает. Повтор возможен, только пока клиент ничего не получил, поэтому AIR ждёт этой границы и лишь потом отпускает запрос.</p>
+  <p class="cap">Как решается судьба запроса</p>
+  <div class="canvas"><div class="canvas-in">
+  <svg viewBox="0 0 900 330" role="img" aria-label="Ошибка до начала ответа ведёт к повтору, после начала ответа запрос держится только если он нужен самому AIR">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <rect class="box" x="10" y="50" width="190" height="70" rx="8"/><text x="105" y="80" text-anchor="middle">Отправили провайдеру</text><text class="m" x="105" y="102" text-anchor="middle">запрос в памяти</text>
+    <rect class="box" x="290" y="50" width="190" height="70" rx="8"/><text x="385" y="80" text-anchor="middle">Пошёл нормальный</text><text x="385" y="102" text-anchor="middle">ответ?</text>
+    <rect class="box focus" x="590" y="50" width="290" height="70" rx="8"/><text x="735" y="80" text-anchor="middle" font-weight="600">Граница: отдаём ответ клиенту</text><text class="m" x="735" y="102" text-anchor="middle">повтора больше не будет</text>
+    <path class="ar" d="M200 85H288"/><path class="ar" d="M480 85H588"/><text class="m" x="534" y="76" text-anchor="middle">да</text>
+    <path class="ar" d="M385 120V170H105V122"/><text class="m" x="245" y="162" text-anchor="middle">нет: повтор тем же запросом</text>
+    <path class="ar" d="M735 120V178"/>
+    <text x="735" y="200" text-anchor="middle">AIR сам будет слать запрос ещё раз?</text>
+    <path class="ar" d="M690 212L590 252"/><text class="m" x="612" y="228" text-anchor="end">да</text>
+    <path class="ar" d="M780 212V252"/><text class="m" x="794" y="236">нет</text>
+    <rect class="box" x="400" y="254" width="240" height="62" rx="8"/><text x="520" y="280" text-anchor="middle">Держим, пока это возможно</text><text class="m" x="520" y="302" text-anchor="middle">поиск, зацикливание, Gemini</text>
+    <rect class="box focus" x="670" y="254" width="220" height="62" rx="8"/><text x="780" y="280" text-anchor="middle" font-weight="600">Отпускаем запрос</text><text class="m" x="780" y="302" text-anchor="middle">остаётся число токенов</text>
+  </svg>
+  </div></div>
+  <ul class="list">
+    <li><b>До границы запрос на месте всегда.</b> Ошибка, обрыв или молчание провайдера случаются здесь, и повтор уходит с полным запросом.</li>
+    <li><b>После границы повтор невозможен и сейчас.</b> Клиент уже получил начало ответа, а второй ответ с начала дал бы текст дважды. Границу правка не двигала: она была в AIR раньше.</li>
+    <li><b>Исключения известны заранее.</b> Клиент передал инструмент поиска, для модели включена защита от зацикливания или выбрана модель Gemini с длинной генерацией.</li>
+  </ul>
+</section>
+
+<section id="cases">
+  <h2>Сколько живёт запрос в каждом случае</h2>
+  <p class="lead">Почти всегда — до начала ответа. Дольше — только там, где AIR сам может отправить запрос ещё раз.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Случай</th><th>Кого касается</th><th>До какого момента держим</th></tr></thead>
+    <tbody>
+      <tr><td>Обычный потоковый ответ</td><td>Все запросы от 64 КиБ</td><td><span class="pill ok">начало ответа</span></td></tr>
+      <tr><td>Ошибка, обрыв или молчание провайдера</td><td>Все; повтор уходит с полным запросом</td><td><span class="pill ok">начало ответа</span></td></tr>
+      <tr><td>Защита от зацикливания</td><td>Свои модели на vLLM, если включён режим <code>enforce</code></td><td><span class="pill part">начало текста ответа</span></td></tr>
+      <tr><td>Поиск DeepSeek и Moonshot</td><td>Только если клиент сам передал этот инструмент</td><td><span class="pill off">конец ответа</span></td></tr>
+      <tr><td>Длинная генерация Gemini</td><td>Одна модель, <code>gemini-helium</code></td><td><span class="pill off">конец ответа</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Защита от зацикливания перезапускает ответ, только пока модель рассуждает. Как только пошёл текст, запрос ей не нужен. В поиске и длинной генерации повтор может понадобиться в самом конце, поэтому сократить их нельзя.</p>
+  <p>Запросы меньше 64 КиБ и ответы без стрима работают как раньше. WebSocket-сессия Responses держит запрос текущего хода.</p>
+</section>
+
+<section id="tokens">
+  <h2>Чем заменили запрос для подсчёта токенов</h2>
+  <p class="lead">Числом. Раньше AIR хранил весь запрос на случай, если провайдер не сообщит расход.</p>
+  <p class="cap">Откуда берётся число токенов</p>
+  <div class="canvas"><div class="canvas-in">
+  <svg viewBox="0 0 900 190" role="img" aria-label="Core01 считает токены для резерва бюджета и передаёт число на proxy01">
+    <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <rect class="box" x="10" y="60" width="110" height="70" rx="8"/><text x="65" y="100" text-anchor="middle">Клиент</text>
+    <rect class="box focus" x="190" y="60" width="210" height="70" rx="8"/><text x="295" y="90" text-anchor="middle" font-weight="600">Core01</text><text class="m" x="295" y="112" text-anchor="middle">число из резерва бюджета</text>
+    <rect class="box focus" x="560" y="60" width="180" height="70" rx="8"/><text x="650" y="90" text-anchor="middle" font-weight="600">proxy01</text><text class="m" x="650" y="112" text-anchor="middle">число от Core01</text>
+    <rect class="box" x="790" y="60" width="105" height="70" rx="8"/><text x="842" y="100" text-anchor="middle">Провайдер</text>
+    <path d="M120 95H188" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/><path d="M400 95H558" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/><path d="M740 95H788" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/>
+    <text class="m" x="479" y="84" text-anchor="middle">запрос + число</text>
+  </svg>
+  </div></div>
+  <ul class="list">
+    <li><b>Числа нет.</b> Так бывает у прямых запросов с мастер-ключом и при переходе на другой аккаунт без резерва. Тогда AIR считает по выборке в начале ответа: около 9 мс процессора на запрос 1,2 МБ (замер 15.12).</li>
+    <li><b>Доверие.</b> Число принимается только от своего узла. От клиента оно игнорируется, провайдеру не уходит.</li>
+    <li><b>Списание.</b> Меняется, только если провайдер не сообщил расход: на больших запросах на 0,5–1,1 % больше точного подсчёта (замер 15.12).</li>
+  </ul>
+</section>
+
+<section id="code">
+  <h2>Что меняется в коде</h2>
+  <p class="lead">Код +196 / −3, документация +10, тесты +574. Почти вся логика — в двух новых файлах, в существующих 36 новых строк.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Файл</th><th>Что делает</th><th class="n">Строк</th></tr></thead>
+    <tbody>
+      <tr><td><code>body_release.go</code>, новый</td><td>Исходящий запрос отпускает тело, когда провайдер начал отвечать</td><td class="n">+77</td></tr>
+      <tr><td><code>prompt_count.go</code>, новый</td><td>Хранит число токенов вместо тела, передаёт его соседнему узлу</td><td class="n">+83</td></tr>
+      <tr><td><code>proxy.go</code></td><td>Подключает это в двух местах отправки</td><td class="n">+11 / −1</td></tr>
+      <tr><td><code>token_estimator.go</code></td><td>Запасной подсчёт берёт число вместо тела</td><td class="n">+8 / −1</td></tr>
+      <tr><td><code>loop_gate.go</code></td><td>Отпускает тело, когда перезапуск уже невозможен</td><td class="n">+5 / −1</td></tr>
+      <tr><td><code>budget_enforcement.go</code>, <code>orchestrator.go</code>, <code>headers.go</code></td><td>Запомнить число резерва, принять его от узла, не пропустить наружу</td><td class="n">+3</td></tr>
+      <tr><td>Настройка опции</td><td>Конфиг, запуск, помощник тестов</td><td class="n">+9</td></tr>
+    </tbody>
+  </table></div>
+  <p>Число привязано к телу, аккаунту и модели. Если хоть одно не совпало, AIR берёт число от соседнего узла или считает заново.</p>
+</section>
+
+<section id="next">
+  <h2>Что проверено и что дальше</h2>
+  <p class="lead">Все тесты AIR с детектором гонок и линтер прошли на main от 26.12. Тесты резерва прогнаны и с живым Valkey.</p>
+  <ol class="steps">
+    <li><div><b>Прогнать на стенде с профилями</b><small>Покажет, сколько памяти освобождается под нагрузкой и не выросла ли задержка. Этого ещё не делали.</small></div></li>
+    <li><div><b>Включить опцию сначала на Core01, затем на proxy01</b><small>Порядок любой, но так proxy01 сразу получит готовое число и не будет считать сам.</small></div></li>
+  </ol>
+  <p>PR заменяет черновик <a href="https://github.com/MiXaiLL76/auto_ai_router/pull/479">#479</a>, кроме лимита на объём запросов в работе.</p>
+</section>
+</div>
+
+<script>
+/* вкладки */
+document.querySelectorAll('.tabs').forEach(nav => nav.addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  nav.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  const panels = [...nav.parentElement.children].filter(p => p.dataset && p.dataset.panel);
+  const stuck = nav.getBoundingClientRect().top <= (parseFloat(getComputedStyle(nav).top) || 0) + 1;
+  panels.forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+  const shown = panels.find(p => !p.hidden);
+  if (stuck && shown) scrollTo({top: shown.getBoundingClientRect().top + scrollY - nav.offsetHeight - 16});
+}));
+
+/* холст */
+document.querySelectorAll('.canvas').forEach(c => {
+  const inn = c.querySelector('.canvas-in'); let s = 1, x = 0, y = 0, d = null;
+  const apply = () => inn.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  const zoom = (k, cx, cy) => { const r = c.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const n = Math.min(6, Math.max(.4, s * k)); x = cx - (cx - x) * n / s; y = cy - (cy - y) * n / s; s = n; apply(); };
+  const bar = document.createElement('div'); bar.className = 'canvas-bar';
+  [['−', () => zoom(1 / 1.3)], ['+', () => zoom(1.3)], ['1:1', () => { s = 1; x = y = 0; apply(); }], ['⛶', () => { c.classList.toggle('full'); s = 1; x = y = 0; apply(); }]].forEach(([t, f]) => {
+    const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.onpointerdown = e => e.stopPropagation(); bar.appendChild(b);
+  });
+  bar.lastChild.title = 'Полный экран'; c.appendChild(bar);
+  c.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey || c.classList.contains('full'))) return; e.preventDefault(); const r = c.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0016), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  c.addEventListener('pointerdown', e => { d = {x: e.clientX - x, y: e.clientY - y}; c.setPointerCapture(e.pointerId); c.classList.add('drag'); });
+  c.addEventListener('pointermove', e => { if (!d) return; x = e.clientX - d.x; y = e.clientY - d.y; apply(); });
+  const end = () => { d = null; c.classList.remove('drag'); };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && c.classList.contains('full')) { c.classList.remove('full'); s = 1; x = y = 0; apply(); } });
+});
+
+/* блоки на выбор */
+(() => {
+  const blocks = [...document.querySelectorAll('.choice')]; if (!blocks.length) return;
+  const picked = {};
+  blocks.forEach(c => {
+    const opts = [...c.querySelectorAll(':scope>[data-opt]')], bar = document.createElement('div'); bar.className = 'choice-bar';
+    const set = name => { opts.forEach(o => o.hidden = o.dataset.opt !== name); bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name)); picked[c.dataset.choice] = name; if (parent !== window) parent.postMessage({rl: 'choice', block: c.dataset.choice, opt: name}, '*'); };
+    opts.forEach(o => { const b = document.createElement('button'); b.textContent = o.dataset.opt; b.onclick = () => set(b.textContent); bar.appendChild(b); });
+    c.prepend(bar); set(opts[0].dataset.opt);
+  });
+  const copy = document.createElement('button'); copy.className = 'choice-copy'; copy.textContent = 'Скопировать выбор';
+  copy.onclick = async () => { const t = Object.entries(picked).map(([k, v]) => k + ' = ' + v).join('; '); try { await navigator.clipboard.writeText(t); copy.textContent = 'Скопировано'; } catch (e) { copy.textContent = t; } };
+  document.body.appendChild(copy);
+})();
+</script>
+
+</body></html>
