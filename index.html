@@ -240,40 +240,41 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
   <p class="lead">Числом. Раньше AIR хранил весь запрос на случай, если провайдер не сообщит расход.</p>
   <p class="cap">Откуда берётся число токенов</p>
   <div class="canvas"><div class="canvas-in">
-  <svg viewBox="0 0 900 190" role="img" aria-label="Core01 берёт число из резерва бюджета, proxy01 считает по выборке">
+  <svg viewBox="0 0 900 190" role="img" aria-label="Core01 берёт число из резерва бюджета, передаёт его на proxy01 вместе с запросом">
     <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
     <rect class="box" x="10" y="60" width="110" height="70" rx="8"/><text x="65" y="100" text-anchor="middle">Клиент</text>
     <rect class="box focus" x="190" y="60" width="210" height="70" rx="8"/><text x="295" y="90" text-anchor="middle" font-weight="600">Core01</text><text class="m" x="295" y="112" text-anchor="middle">число из резерва бюджета</text>
-    <rect class="box focus" x="560" y="60" width="180" height="70" rx="8"/><text x="650" y="90" text-anchor="middle" font-weight="600">proxy01</text><text class="m" x="650" y="112" text-anchor="middle">считает по выборке</text>
+    <rect class="box focus" x="560" y="60" width="180" height="70" rx="8"/><text x="650" y="90" text-anchor="middle" font-weight="600">proxy01</text><text class="m" x="650" y="112" text-anchor="middle">число от Core01</text>
     <rect class="box" x="790" y="60" width="105" height="70" rx="8"/><text x="842" y="100" text-anchor="middle">Провайдер</text>
     <path d="M120 95H188" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/><path d="M400 95H558" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/><path d="M740 95H788" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/>
-    <text class="m" x="479" y="84" text-anchor="middle">запрос</text>
+    <text class="m" x="479" y="84" text-anchor="middle">запрос + число</text>
   </svg>
   </div></div>
   <ul class="list">
-    <li><b>Числа нет.</b> Так бывает у запросов с мастер-ключом, в том числе от Core01 к proxy01, и при переходе на другой аккаунт без резерва. Тогда AIR считает по выборке в начале ответа: около 9 мс процессора на запрос 1,2 МБ (замер 15.12).</li>
-    <li><b>Между узлами число не передаётся.</b> Каждый узел считает сам: при 10 запросах по 1,2 МБ в секунду это около 0,09 ядра (расчёт). Отдельный протокол ради этого не нужен.</li>
+    <li><b>Числа нет.</b> Так бывает у прямых запросов с мастер-ключом или если proxy01 сам изменил запрос: подставил историю диалога или описания картинок. Тогда AIR считает по выборке в начале ответа: около 9 мс процессора на запрос 1,2 МБ (замер 15.12).</li>
+    <li><b>Зачем число proxy01.</b> Клиенту он не списывает. Оценка нужна ему для своей статистики и лимитов, если провайдер не сообщил расход. С готовым числом он не разбирает запрос заново.</li>
+    <li><b>Доверие.</b> Число принимается только от своего узла. От клиента оно игнорируется, провайдеру не уходит.</li>
     <li><b>Списание.</b> Меняется, только если провайдер не сообщил расход: на больших запросах на 0,5–1,1 % больше точного подсчёта (замер 15.12).</li>
   </ul>
 </section>
 
 <section id="code">
   <h2>Что меняется в коде</h2>
-  <p class="lead">Код +177 / −6, документация +6, тесты +507. Почти вся логика — в двух новых файлах, в существующих 42 новые строки.</p>
+  <p class="lead">Код +217 / −7, документация +10, тесты +672. Почти вся логика — в двух новых файлах, в существующих 48 новых строк.</p>
   <div class="tbl"><table>
     <thead><tr><th>Файл</th><th>Что делает</th><th class="n">Строк</th></tr></thead>
     <tbody>
       <tr><td><code>body_release.go</code>, новый</td><td>Исходящий запрос отпускает тело, когда провайдер начал отвечать; резервный узел получает тело последним</td><td class="n">+88</td></tr>
-      <tr><td><code>prompt_count.go</code>, новый</td><td>Хранит число токенов вместо тела</td><td class="n">+47</td></tr>
-      <tr><td><code>proxy.go</code></td><td>Подключает это в местах отправки и ухода на резерв</td><td class="n">+14 / −4</td></tr>
+      <tr><td><code>prompt_count.go</code>, новый</td><td>Хранит число токенов вместо тела, передаёт его соседнему узлу</td><td class="n">+81</td></tr>
+      <tr><td><code>proxy.go</code></td><td>Подключает это в местах отправки и ухода на резерв</td><td class="n">+16 / −4</td></tr>
       <tr><td><code>token_estimator.go</code></td><td>Запасной подсчёт берёт число вместо тела</td><td class="n">+8 / −1</td></tr>
       <tr><td><code>loop_gate.go</code></td><td>Отпускает тело, когда перезапуск уже невозможен</td><td class="n">+5 / −1</td></tr>
       <tr><td><code>retry.go</code>, <code>resend.go</code></td><td>Отпускают тело при ответе через резервный узел и после перезапуска</td><td class="n">+5</td></tr>
-      <tr><td><code>budget_enforcement.go</code></td><td>Запоминает число резерва</td><td class="n">+1</td></tr>
+      <tr><td><code>budget_enforcement.go</code>, <code>orchestrator.go</code>, <code>headers.go</code>, <code>vision_fallback.go</code></td><td>Запоминают число резерва, принимают его от узла, сбрасывают при изменении запроса и не выпускают наружу</td><td class="n">+5 / −1</td></tr>
       <tr><td>Настройка опции</td><td>Конфиг, запуск, помощник тестов</td><td class="n">+9</td></tr>
     </tbody>
   </table></div>
-  <p>Число привязано к телу, аккаунту и модели. Если хоть одно не совпало, AIR считает заново.</p>
+  <p>Число привязано к телу, аккаунту и модели. Если хоть одно не совпало, AIR берёт число от соседнего узла или считает заново.</p>
 </section>
 
 <section id="next">
@@ -281,7 +282,7 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
   <p class="lead">Все тесты AIR с детектором гонок и линтер прошли на main от 26.12. Тесты резерва прогнаны и с живым Valkey.</p>
   <ol class="steps">
     <li><div><b>Прогнать на стенде с профилями</b><small>Покажет, сколько памяти освобождается под нагрузкой и не выросла ли задержка. Этого ещё не делали.</small></div></li>
-    <li><div><b>Включить опцию сначала на Core01, затем на proxy01</b><small>Порядок любой: узлы друг от друга не зависят.</small></div></li>
+    <li><div><b>Включить опцию сначала на Core01, затем на proxy01</b><small>Порядок любой, но так proxy01 сразу получит готовое число и не будет считать сам.</small></div></li>
   </ol>
   <p>PR заменяет черновик <a href="https://github.com/MiXaiLL76/auto_ai_router/pull/479">#479</a>, кроме лимита на объём запросов в работе.</p>
 </section>
