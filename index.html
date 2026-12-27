@@ -152,6 +152,7 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
 .choice-copy:hover{color:var(--ink);border-color:var(--muted)}
 </style>
 </head><body>
+
 <div class="wrap">
 <header>
   <span class="meta">27.12.2026</span>
@@ -184,7 +185,7 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
       <line x1="410" y1="154" x2="870" y2="154" stroke="var(--red)" stroke-width="2" stroke-dasharray="4 6"/><text class="m" x="426" y="146">только число токенов</text>
     </svg>
   </figure>
-  <p>Замер в тесте, запрос 16 МБ: без опции во время ответа занято лишних 16 МБ, с опцией — 0. Так в форматах Chat, Responses и Messages, на Core01, на proxy01 и с мастер-ключом.</p>
+  <p>Замер в тесте, запрос 16 МБ: без опции во время ответа занято лишних 16 МБ, с опцией — 0. Так в форматах Chat, Responses и Messages, на Core01, на proxy01, с мастер-ключом и при уходе на резервный узел.</p>
   <p><span class="hyp">Расчёт</span>При запросах по 1,2 МБ, 30 запросах в секунду и ответах по 60 секунд каждый узел сейчас держит около 2,2 ГБ уже отправленных запросов. Под нагрузкой правку не гоняли.</p>
 </section>
 
@@ -223,12 +224,13 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
     <tbody>
       <tr><td>Обычный потоковый ответ</td><td>Все запросы от 64 КиБ</td><td><span class="pill ok">начало ответа</span></td></tr>
       <tr><td>Ошибка, обрыв или молчание провайдера</td><td>Все; повтор уходит с полным запросом</td><td><span class="pill ok">начало ответа</span></td></tr>
+      <tr><td>Ответ через резервный узел</td><td>Все, когда основные аккаунты отказали</td><td><span class="pill ok">начало ответа</span></td></tr>
       <tr><td>Защита от зацикливания</td><td>Свои модели на vLLM, если включён режим <code>enforce</code></td><td><span class="pill part">начало текста ответа</span></td></tr>
       <tr><td>Поиск DeepSeek и Moonshot</td><td>Только если клиент сам передал этот инструмент</td><td><span class="pill off">конец ответа</span></td></tr>
       <tr><td>Длинная генерация Gemini</td><td>Одна модель, <code>gemini-helium</code></td><td><span class="pill off">конец ответа</span></td></tr>
     </tbody>
   </table></div>
-  <p>Защита от зацикливания перезапускает ответ, только пока модель рассуждает. Как только пошёл текст, запрос ей не нужен. В поиске и длинной генерации повтор может понадобиться в самом конце, поэтому сократить их нельзя.</p>
+  <p>Защита от зацикливания перезапускает ответ, только пока модель рассуждает. Как только пошёл текст, запрос ей не нужен, в том числе после перезапуска. В поиске и длинной генерации повтор может понадобиться в самом конце, поэтому сократить их нельзя.</p>
   <p>Запросы меньше 64 КиБ и ответы без стрима работают как раньше. WebSocket-сессия Responses держит запрос текущего хода.</p>
 </section>
 
@@ -237,39 +239,40 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
   <p class="lead">Числом. Раньше AIR хранил весь запрос на случай, если провайдер не сообщит расход.</p>
   <p class="cap">Откуда берётся число токенов</p>
   <div class="canvas"><div class="canvas-in">
-  <svg viewBox="0 0 900 190" role="img" aria-label="Core01 считает токены для резерва бюджета и передаёт число на proxy01">
+  <svg viewBox="0 0 900 190" role="img" aria-label="Core01 берёт число из резерва бюджета, proxy01 считает по выборке">
     <defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
     <rect class="box" x="10" y="60" width="110" height="70" rx="8"/><text x="65" y="100" text-anchor="middle">Клиент</text>
     <rect class="box focus" x="190" y="60" width="210" height="70" rx="8"/><text x="295" y="90" text-anchor="middle" font-weight="600">Core01</text><text class="m" x="295" y="112" text-anchor="middle">число из резерва бюджета</text>
-    <rect class="box focus" x="560" y="60" width="180" height="70" rx="8"/><text x="650" y="90" text-anchor="middle" font-weight="600">proxy01</text><text class="m" x="650" y="112" text-anchor="middle">число от Core01</text>
+    <rect class="box focus" x="560" y="60" width="180" height="70" rx="8"/><text x="650" y="90" text-anchor="middle" font-weight="600">proxy01</text><text class="m" x="650" y="112" text-anchor="middle">считает по выборке</text>
     <rect class="box" x="790" y="60" width="105" height="70" rx="8"/><text x="842" y="100" text-anchor="middle">Провайдер</text>
     <path d="M120 95H188" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/><path d="M400 95H558" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/><path d="M740 95H788" fill="none" stroke="var(--muted)" marker-end="url(#arrow2)"/>
-    <text class="m" x="479" y="84" text-anchor="middle">запрос + число</text>
+    <text class="m" x="479" y="84" text-anchor="middle">запрос</text>
   </svg>
   </div></div>
   <ul class="list">
-    <li><b>Числа нет.</b> Так бывает у прямых запросов с мастер-ключом и при переходе на другой аккаунт без резерва. Тогда AIR считает по выборке в начале ответа: около 9 мс процессора на запрос 1,2 МБ (замер 15.12).</li>
-    <li><b>Доверие.</b> Число принимается только от своего узла. От клиента оно игнорируется, провайдеру не уходит.</li>
+    <li><b>Числа нет.</b> Так бывает у запросов с мастер-ключом, в том числе от Core01 к proxy01, и при переходе на другой аккаунт без резерва. Тогда AIR считает по выборке в начале ответа: около 9 мс процессора на запрос 1,2 МБ (замер 15.12).</li>
+    <li><b>Между узлами число не передаётся.</b> Каждый узел считает сам: при 10 запросах по 1,2 МБ в секунду это около 0,09 ядра (расчёт). Отдельный протокол ради этого не нужен.</li>
     <li><b>Списание.</b> Меняется, только если провайдер не сообщил расход: на больших запросах на 0,5–1,1 % больше точного подсчёта (замер 15.12).</li>
   </ul>
 </section>
 
 <section id="code">
   <h2>Что меняется в коде</h2>
-  <p class="lead">Код +196 / −3, документация +10, тесты +574. Почти вся логика — в двух новых файлах, в существующих 36 новых строк.</p>
+  <p class="lead">Код +177 / −6, документация +6, тесты +507. Почти вся логика — в двух новых файлах, в существующих 42 новые строки.</p>
   <div class="tbl"><table>
     <thead><tr><th>Файл</th><th>Что делает</th><th class="n">Строк</th></tr></thead>
     <tbody>
-      <tr><td><code>body_release.go</code>, новый</td><td>Исходящий запрос отпускает тело, когда провайдер начал отвечать</td><td class="n">+77</td></tr>
-      <tr><td><code>prompt_count.go</code>, новый</td><td>Хранит число токенов вместо тела, передаёт его соседнему узлу</td><td class="n">+83</td></tr>
-      <tr><td><code>proxy.go</code></td><td>Подключает это в двух местах отправки</td><td class="n">+11 / −1</td></tr>
+      <tr><td><code>body_release.go</code>, новый</td><td>Исходящий запрос отпускает тело, когда провайдер начал отвечать; резервный узел получает тело последним</td><td class="n">+88</td></tr>
+      <tr><td><code>prompt_count.go</code>, новый</td><td>Хранит число токенов вместо тела</td><td class="n">+47</td></tr>
+      <tr><td><code>proxy.go</code></td><td>Подключает это в местах отправки и ухода на резерв</td><td class="n">+14 / −4</td></tr>
       <tr><td><code>token_estimator.go</code></td><td>Запасной подсчёт берёт число вместо тела</td><td class="n">+8 / −1</td></tr>
       <tr><td><code>loop_gate.go</code></td><td>Отпускает тело, когда перезапуск уже невозможен</td><td class="n">+5 / −1</td></tr>
-      <tr><td><code>budget_enforcement.go</code>, <code>orchestrator.go</code>, <code>headers.go</code></td><td>Запомнить число резерва, принять его от узла, не пропустить наружу</td><td class="n">+3</td></tr>
+      <tr><td><code>retry.go</code>, <code>resend.go</code></td><td>Отпускают тело при ответе через резервный узел и после перезапуска</td><td class="n">+5</td></tr>
+      <tr><td><code>budget_enforcement.go</code></td><td>Запоминает число резерва</td><td class="n">+1</td></tr>
       <tr><td>Настройка опции</td><td>Конфиг, запуск, помощник тестов</td><td class="n">+9</td></tr>
     </tbody>
   </table></div>
-  <p>Число привязано к телу, аккаунту и модели. Если хоть одно не совпало, AIR берёт число от соседнего узла или считает заново.</p>
+  <p>Число привязано к телу, аккаунту и модели. Если хоть одно не совпало, AIR считает заново.</p>
 </section>
 
 <section id="next">
@@ -277,7 +280,7 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
   <p class="lead">Все тесты AIR с детектором гонок и линтер прошли на main от 26.12. Тесты резерва прогнаны и с живым Valkey.</p>
   <ol class="steps">
     <li><div><b>Прогнать на стенде с профилями</b><small>Покажет, сколько памяти освобождается под нагрузкой и не выросла ли задержка. Этого ещё не делали.</small></div></li>
-    <li><div><b>Включить опцию сначала на Core01, затем на proxy01</b><small>Порядок любой, но так proxy01 сразу получит готовое число и не будет считать сам.</small></div></li>
+    <li><div><b>Включить опцию сначала на Core01, затем на proxy01</b><small>Порядок любой: узлы друг от друга не зависят.</small></div></li>
   </ol>
   <p>PR заменяет черновик <a href="https://github.com/MiXaiLL76/auto_ai_router/pull/479">#479</a>, кроме лимита на объём запросов в работе.</p>
 </section>
