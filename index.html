@@ -260,18 +260,18 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
 
 <section id="code">
   <h2>Что меняется в коде</h2>
-  <p class="lead">Код +240 / −10, документация +10, тесты +696. Почти вся логика — в двух новых файлах, в существующих новых строк: 70.</p>
+  <p class="lead">Код +248 / −18, документация +10, тесты +696. Почти вся логика — в двух новых файлах, в существующих новых строк: 78.</p>
   <div class="tbl"><table>
     <thead><tr><th>Файл</th><th>Что делает</th><th class="n">Строк</th></tr></thead>
     <tbody>
       <tr><td><code>body_release.go</code>, новый</td><td>Исходящий запрос отпускает тело, когда провайдер начал отвечать; резервный узел получает тело последним</td><td class="n">+89</td></tr>
       <tr><td><code>prompt_count.go</code>, новый</td><td>Хранит число токенов вместо тела, передаёт его соседнему узлу</td><td class="n">+81</td></tr>
-      <tr><td><code>proxy.go</code></td><td>Подключает это в местах отправки и ухода на резерв</td><td class="n">+17 / −4</td></tr>
+      <tr><td><code>proxy.go</code></td><td>Подключает это в местах отправки и ухода на резерв</td><td class="n">+18 / −5</td></tr>
       <tr><td><code>token_estimator.go</code></td><td>Запасной подсчёт берёт число вместо тела</td><td class="n">+18 / −1</td></tr>
       <tr><td><code>loop_gate.go</code></td><td>Отпускает тело, когда перезапуск уже невозможен</td><td class="n">+5 / −1</td></tr>
       <tr><td><code>retry.go</code>, <code>resend.go</code></td><td>Отпускают тело при ответе через резервный узел и после перезапуска</td><td class="n">+5</td></tr>
       <tr><td><code>budget_enforcement.go</code>, <code>orchestrator.go</code>, <code>headers.go</code>, <code>vision_fallback.go</code></td><td>Запоминают число резерва, принимают его от узла, сбрасывают при изменении запроса и не выпускают наружу</td><td class="n">+5 / −1</td></tr>
-      <tr><td><code>input_media.go</code>, <code>websocket_native.go</code></td><td>Не держат копии картинок после подсчёта хеша; WebSocket считает токены по-старому</td><td class="n">+11 / −3</td></tr>
+      <tr><td><code>input_media.go</code>, <code>websocket_native.go</code>, <code>stream_simulated.go</code></td><td>Не держат копии картинок после подсчёта хеша; WebSocket и собранные ответы без стрима считают токены по-старому</td><td class="n">+18 / −10</td></tr>
       <tr><td>Настройка опции</td><td>Конфиг, запуск, помощник тестов</td><td class="n">+9</td></tr>
     </tbody>
   </table></div>
