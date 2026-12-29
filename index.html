@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIR: единое тело запроса</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@600&display=swap">
+<style>
+:root{--measure:none;color-scheme:dark;--bg:#090b0a;--paper:#161a19;--ink:#eef2f0;--ink-2:#c2cbc7;--muted:#8b9692;--line:#2d3633;--sage:#2a3330;--soft:#1b211f;--red:#ee6159;--red-dim:#a8433c;--red-soft:#3a1513;--f-display:"Unbounded","Golos Text",system-ui,sans-serif;--f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body)}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 16px 80px;display:grid;gap:44px}
+h1{font:600 clamp(26px,3.6vw,36px)/1.1 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font:700 21px/1.3 var(--f-body);margin:0;text-wrap:balance}
+h3{font:600 15px/1.4 var(--f-body);margin:0}
+p{margin:0;max-width:var(--measure)}
+h2,.brief,.list,.steps,.fields,.time,.tree{max-width:var(--measure)}
+a{color:inherit;text-decoration-color:var(--red);text-underline-offset:3px}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+section{display:grid;gap:14px}
+.wrap>*,section>*,[data-panel]>*,details>.in>*{min-width:0}
+.lead{color:var(--ink-2)}
+
+/* шапка */
+.meta{font:500 12px var(--f-mono);letter-spacing:.06em;color:var(--muted)}
+header{display:grid;gap:12px}
+
+/* суть отчёта: всё под одной красной чертой */
+.brief{border-left:3px solid var(--red);padding:2px 0 2px 22px;display:grid;gap:14px}
+.brief-lead{font-weight:700;font-size:18px;line-height:1.45}
+.points{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.points>li{position:relative;padding-left:20px}
+.points>li::before{content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;background:var(--red-dim)}
+
+/* спойлер: красный треугольник, без рамки */
+summary{cursor:pointer;padding:4px 0;font-weight:600;list-style:none;display:flex;gap:10px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:0;height:0;border-left:7px solid var(--red);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+details>.in{margin:8px 0 4px 3px;padding-left:17px;border-left:1px solid var(--line);display:grid;gap:12px}
+
+/* оглавление */
+.toc{margin:0;padding:0;list-style:none;display:grid;gap:4px;counter-reset:t}
+.toc li{counter-increment:t}
+.toc a{text-decoration:none;display:flex;gap:12px;padding:3px 0}
+.toc a::before{content:counter(t,decimal-leading-zero);font:500 12px/1.9 var(--f-mono);color:var(--muted)}
+.toc a:hover{color:var(--red)}
+
+/* вкладки */
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg)}
+.tabs button{all:unset;cursor:pointer;padding:10px 0;font-weight:500;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--red)}
+.tabs button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+[data-panel]{display:grid;gap:44px}
+[data-panel][hidden]{display:none}
+
+/* методика и поля */
+.fields{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:8px 22px}
+.fields dt{color:var(--muted)}
+.fields dd{margin:0}
+@media (max-width:560px){.fields{grid-template-columns:1fr;gap:2px}.fields dd{margin-bottom:8px}}
+
+/* таблица и статус */
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th:first-child,td:first-child{padding-left:0}
+th{font:500 13px var(--f-body);color:var(--muted);border-bottom-color:var(--muted)}
+td.n,th.n{text-align:right}
+td.n{font-family:var(--f-mono);white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--sage);color:var(--ink)}
+.pill.bad{background:var(--red-soft);color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.pill.part{box-shadow:inset 0 0 0 1px var(--ink)}
+.pill.off{box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+
+/* список, вложенный список, источники */
+.list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.list>li{padding-left:20px;position:relative}
+.list>li::before{content:"";position:absolute;left:2px;top:.72em;width:8px;height:1px;background:var(--red)}
+.tree{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.tree>li>b{display:block;font:500 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.tree ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.tree ul li{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tree ul li span{color:var(--ink-2)}
+@media (max-width:560px){.tree ul li{grid-template-columns:1fr;gap:0}}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:20px 1fr;gap:0}
+.steps li::before{content:counter(s);font:500 13px/1.9 var(--f-mono);color:var(--red)}
+.steps small{display:block;color:var(--ink-2);font-size:15px}
+
+/* таймлайн */
+.time{margin:0;padding:0;list-style:none;display:grid}
+.time li{display:grid;grid-template-columns:96px 1fr;gap:18px;padding:0 0 16px 0;position:relative}
+.time li>time{font:500 13px/1.9 var(--f-mono);color:var(--muted);text-align:right}
+.time li>div{border-left:1px solid var(--line);padding-left:18px;position:relative}
+.time li>div::before{content:"";position:absolute;left:-4px;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.time li.focus>div::before{background:var(--red)}
+.time li:last-child{padding-bottom:0}
+
+/* рисунок: график или схема */
+figure{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:18px 20px;display:grid;gap:4px;overflow-x:auto}
+figure>svg{min-width:560px}
+figure>b{font-weight:600;font-size:17px}
+figure>small{color:var(--muted);font-size:13px}
+.cap{margin:0 0 -6px;font-size:13px;color:var(--muted)}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--f-body);fill:var(--ink);font-size:14px}
+svg .m{fill:var(--muted);font-size:12px}
+svg .box{fill:var(--paper);stroke:var(--ink-2);stroke-width:1.2}
+svg .focus{fill:var(--red-soft);stroke:var(--red)}
+svg .zone{fill:none;stroke:var(--line);stroke-dasharray:5 5}
+svg .ar{stroke:var(--muted);stroke-width:1.3;fill:none;marker-end:url(#arrow)}
+
+/* холст: зум, перетаскивание, полный экран */
+.canvas{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:6px;cursor:grab;touch-action:none}
+.canvas.drag{cursor:grabbing}
+.canvas-in{transform-origin:0 0;padding:46px 20px 18px}
+.canvas-bar{position:absolute;right:8px;top:8px;display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px;z-index:2}
+.canvas-bar button{all:unset;cursor:pointer;font:500 13px var(--f-mono);padding:4px 9px;border-radius:4px;color:var(--ink-2)}
+.canvas-bar button:hover{background:var(--line);color:var(--ink)}
+.canvas-bar button:focus-visible,.choice-bar button:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.canvas.full{position:fixed;inset:0;z-index:1000;border-radius:0;border:0}
+
+/* код и пример */
+pre{margin:0;background:var(--soft);border-radius:6px;padding:14px 16px;overflow-x:auto;font:13px/1.5 var(--f-mono)}
+
+/* вложенный отчёт: свёрнутым — название и промежуточный вывод */
+details.sub{border:1px solid var(--line);border-radius:8px}
+details.sub>summary{padding:14px 18px;font-weight:400;align-items:flex-start}
+details.sub>summary::before{margin-top:.5em}
+.sub-t{display:grid;gap:4px;min-width:0}
+.sub-t>b{font-weight:600}
+.sub-t>span{color:var(--ink-2)}
+details.sub>.in{margin:0;padding:16px 18px 20px 35px;border-left:0;border-top:1px solid var(--line);gap:14px}
+details.sub>.in>h3:not(:first-child){margin-top:8px}
+@media (max-width:560px){details.sub>.in{padding-left:18px}}
+
+/* термин с подсказкой, пометка гипотезы */
+.term{border-bottom:1px dotted var(--muted);cursor:help;position:relative}
+.term:hover::after,.term:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:max-content;max-width:300px;background:var(--ink);color:var(--bg);font:400 13px/1.4 var(--f-body);padding:8px 10px;border-radius:6px}
+.hyp{font:500 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--red);margin-right:6px}
+
+/* блок на выбор (только в черновике) */
+.choice{display:grid;gap:10px}
+.choice-bar{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--muted)}
+.choice-bar button{all:unset;cursor:pointer;padding:2px 0;border-bottom:1px solid transparent}
+.choice-bar button:hover{color:var(--ink)}
+.choice-bar button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--red)}
+.choice>[data-opt][hidden]{display:none}
+.choice-copy{position:fixed;right:16px;bottom:16px;z-index:900;background:var(--paper);color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:500 12px var(--f-body);cursor:pointer}
+.choice-copy:hover{color:var(--ink);border-color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="meta">29.12.2026</span>
+  <h1>AIR: единое тело запроса</h1>
+</header>
+<div class="brief">
+  <p class="brief-lead">Предлагаем читать тело запроса один раз и запоминать, что в нём нашли. Большой запрос тогда обходится роутеру в 1,8–3,3 раза дешевле по процессору.</p>
+  <ul class="points">
+    <li>Мест, где стало бы медленнее, замер не нашёл: проверили и запросы в 200 байт, и тела по 1,2 МБ.</li>
+    <li>Обходных путей не осталось: все правила работают через один объект. Внутри него — тот же <code>jsonscan</code>, который уже в main.</li>
+    <li>Два PR по очереди: <a href="https://github.com/MiXaiLL76/auto_ai_router/pull/479">#479</a> экономит процессор, <a href="https://github.com/MiXaiLL76/auto_ai_router/pull/559">#559</a> — память.</li>
+  </ul>
+</div>
+<section id="idea">
+  <h2>Что не так сейчас и что меняется</h2>
+  <p class="lead">Сейчас тело — это просто байты. Проверка не знает, что нашли до неё, и ищет заново.</p>
+  <p class="cap">Кто читает тело запроса</p>
+  <div class="canvas"><div class="canvas-in"><svg viewBox="0 0 1050 360" role="img" aria-label="Слева пять проверок читают тело сами, справа они спрашивают один объект"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><text x="20" y="26" font-weight="600">Было</text><text x="500" y="26" font-weight="600">Стало</text><rect class="box" x="20" y="142" width="120" height="40" rx="8"/><text x="80.0" y="167.0" text-anchor="middle">Тело, 1,2 МБ</text><rect class="box" x="500" y="142" width="110" height="40" rx="8"/><text x="555.0" y="167.0" text-anchor="middle">Тело, 1,2 МБ</text><rect class="box focus" x="660" y="128" width="110" height="68" rx="8"/><text x="715.0" y="167.0" text-anchor="middle">reqbody.Body</text><path class="ar" d="M610 162H658"/><text class="m" x="634" y="150" text-anchor="middle">1 раз</text><rect class="box" x="270" y="50" width="180" height="40" rx="8"/><text x="360.0" y="75.0" text-anchor="middle">Разметка полей</text><path class="ar" d="M140 162L268 70"/><rect class="box" x="850" y="50" width="180" height="40" rx="8"/><text x="940.0" y="75.0" text-anchor="middle">Разметка полей</text><path class="ar" d="M770 162L848 70"/><rect class="box" x="270" y="106" width="180" height="40" rx="8"/><text x="360.0" y="131.0" text-anchor="middle">Маркеры кэша</text><path class="ar" d="M140 162L268 126"/><rect class="box" x="850" y="106" width="180" height="40" rx="8"/><text x="940.0" y="131.0" text-anchor="middle">Маркеры кэша</text><path class="ar" d="M770 162L848 126"/><rect class="box" x="270" y="162" width="180" height="40" rx="8"/><text x="360.0" y="187.0" text-anchor="middle">Аудио и видео</text><path class="ar" d="M140 162L268 182"/><rect class="box" x="850" y="162" width="180" height="40" rx="8"/><text x="940.0" y="187.0" text-anchor="middle">Аудио и видео</text><path class="ar" d="M770 162L848 182"/><rect class="box" x="270" y="218" width="180" height="40" rx="8"/><text x="360.0" y="243.0" text-anchor="middle">Картинки</text><path class="ar" d="M140 162L268 238"/><rect class="box" x="850" y="218" width="180" height="40" rx="8"/><text x="940.0" y="243.0" text-anchor="middle">Картинки</text><path class="ar" d="M770 162L848 238"/><rect class="box" x="270" y="274" width="180" height="40" rx="8"/><text x="360.0" y="299.0" text-anchor="middle">Правила провайдера</text><path class="ar" d="M140 162L268 294"/><rect class="box" x="850" y="274" width="180" height="40" rx="8"/><text x="940.0" y="299.0" text-anchor="middle">Правила провайдера</text><path class="ar" d="M770 162L848 294"/><text class="m" x="20" y="344">проверки читают тело сами</text><text class="m" x="500" y="344">проверка спрашивает, готовый ответ берётся из объекта</text></svg></div></div>
+  <p>Теперь тело — объект <code>reqbody.Body</code>. На входе он один раз размечает JSON и запоминает, где какое поле. Дальше проверки задают ему вопросы: «есть ли <code>cache_control</code>», «дай список сообщений». Ответ на повторный вопрос уже готов.</p>
+  <p>Меняется тело тоже через объект: правка возвращает новый объект, а старый остаётся как был. Это нужно для повторов — у каждого провайдера своя версия тела.</p>
+</section>
+<section id="object">
+  <h2>Из чего состоит объект</h2>
+  <p class="lead">Внутри четыре вещи: сами байты, карта полей, списки, разобранные по элементам, и ответы на уже заданные вопросы.</p>
+  <p class="cap">Что хранит <code>reqbody.Body</code> и как им пользуются</p>
+  <div class="canvas"><div class="canvas-in"><svg viewBox="0 0 1050 330" role="img" aria-label="Байты запроса входят в объект из четырёх частей, правила задают ему вопросы и получают новый объект после правки"><defs><marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><rect class="box" x="20" y="140" width="150" height="50" rx="8"/><text x="95.0" y="170.0" text-anchor="middle">Байты запроса</text><path class="ar" d="M170 165H298"/><text class="m" x="234" y="153" text-anchor="middle">Parse</text><rect class="box focus" x="300" y="16" width="400" height="298" rx="8"/><text x="320" y="42" font-weight="600">reqbody.Body</text><rect class="box" x="320" y="56" width="360" height="56" rx="8"/><text x="336" y="80" font-weight="600">Байты</text><text class="m" x="336" y="100">то, что уйдёт провайдеру</text><rect class="box" x="320" y="119" width="360" height="56" rx="8"/><text x="336" y="143" font-weight="600">Карта полей</text><text class="m" x="336" y="163">где лежат model, messages, tools</text><rect class="box" x="320" y="182" width="360" height="56" rx="8"/><text x="336" y="206" font-weight="600">Списки по элементам</text><text class="m" x="336" y="226">messages, input: роль, тип, содержимое</text><rect class="box" x="320" y="245" width="360" height="56" rx="8"/><text x="336" y="269" font-weight="600">Ответы на вопросы</text><text class="m" x="336" y="289">«есть ли cache_control» — нет</text><rect class="box" x="860" y="70" width="170" height="50" rx="8"/><text x="945.0" y="100.0" text-anchor="middle">Правило читает</text><rect class="box" x="860" y="210" width="170" height="50" rx="8"/><text x="945.0" y="240.0" text-anchor="middle">Правило меняет</text><path class="ar" d="M700 95H858"/><text class="m" x="779" y="83" text-anchor="middle">Raw, Items, Contains</text><path class="ar" d="M700 235H858"/><text class="m" x="779" y="223" text-anchor="middle">Set, EditItems</text><text class="m" x="945" y="284" text-anchor="middle">получает новый Body,</text><text class="m" x="945" y="304" text-anchor="middle">старый не тронут</text></svg></div></div>
+  <p>JSON читает <code>jsonscan</code>: он находит, где начинается и кончается каждое поле. Объект запоминает найденное и отвечает правилам.</p>
+  <p>Карта полей строится сразу, списки и ответы — при первом вопросе. Поля хранятся как адреса внутри байтов, поэтому переписка не копируется.</p>
+  <h3>Создать</h3>
+<div class="tbl"><table><thead><tr><th>Метод</th><th>Что делает</th></tr></thead><tbody><tr><td><code>Parse(raw)</code></td><td>Для тела от клиента. Размечает и приводит к одному виду: <code>\u0061</code> превращает в букву, битый UTF-8 — в знак замены, из повторённых полей верхнего уровня оставляет последнее. Обычное тело не копирует. Ничего не отклоняет</td></tr><tr><td><code>New(raw)</code></td><td>Для тела, которое собрал сам роутер, и для загрузки файлов. Размечает при первом вопросе</td></tr></tbody></table></div>
+  <h3>Спросить</h3>
+<div class="tbl"><table><thead><tr><th>Метод</th><th>Что отвечает</th></tr></thead><tbody><tr><td><code>Raw("model")</code>, <code>Has("tools")</code></td><td>Значение поля верхнего уровня; есть ли такое поле</td></tr><tr><td><code>Items("messages")</code></td><td>Элементы списка, у каждого уже найдены роль, тип и содержимое</td></tr><tr><td><code>Contains("cache_control")</code></td><td>Встречается ли текст в теле. Повторный вопрос бесплатный</td></tr><tr><td><code>Top()</code>, <code>Object()</code></td><td>Все поля сразу: посмотреть или поправить несколько за раз</td></tr><tr><td><code>Bytes()</code></td><td>Всё тело целиком: отправить, записать в лог, перевести в формат другого API</td></tr></tbody></table></div>
+  <h3>Изменить</h3>
+  <p>Каждый метод возвращает новый объект с готовой картой полей. Если менять нечего, возвращается тот же самый.</p>
+  <p>Правка собирает новое тело целиком, но размечать его заново не нужно. Цепочка правок не накапливается: промежуточные тела никто не держит, их память освобождает сборщик мусора. Замер: 10 правок подряд на теле 1,2 МБ — 2–2,6 мс и 12 МБ выделено, после сборки остаются два тела, исходное и последнее. Поэтому правки одного места собраны в <code>Edit</code>: несколько полей за одну копию.</p>
+<div class="tbl"><table><thead><tr><th>Метод</th><th>Что делает</th></tr></thead><tbody><tr><td><code>Set("model", …)</code>, <code>Without("store")</code></td><td>Заменить или добавить поле; убрать поля</td></tr><tr><td><code>EditItems("input", …)</code></td><td>Пройти по списку: оставить, заменить или убрать каждый элемент</td></tr><tr><td><code>SetItems("messages", …)</code></td><td>Поставить новый список целиком</td></tr><tr><td><code>EditObjects(…)</code></td><td>Поправить поля на любой глубине. Нужен для подписей Gemini в истории</td></tr><tr><td><code>Edit(…)</code>, <code>Encode(obj)</code></td><td>Несколько правок верхнего уровня за один проход</td></tr></tbody></table></div>
+  <h3>Срок жизни</h3>
+<div class="tbl"><table><thead><tr><th>Метод</th><th>Что делает</th></tr></thead><tbody><tr><td><code>Release()</code></td><td>Отпускает память, когда повторов уже не будет. Все, у кого этот объект, увидят пустое тело</td></tr><tr><td><code>Keep()</code></td><td>Копия для того, кому тело нужно и после <code>Release()</code>. Байты не копируются</td></tr></tbody></table></div>
+</section>
+<section id="example">
+  <h2>Как выглядит правило</h2>
+  <p class="lead">Проверка из #548 «есть ли в запросе аудио или видео» стоила 1,0–1,8 мс на запрос 1,2 МБ, стала — около 0,4 мс.</p>
+  <pre>// было: до шести поисков по телу, при совпадении — ещё разбор всех сообщений
+if !mediaBodyMentions(body) { return needs }
+top, ok := jsonscan.ScanTop(body)
+
+// стало: два вопроса, список сообщений уже готов
+if !body.Contains("video") &amp;&amp;
+   !body.Contains("input_audio") { return needs }
+messages, _ := body.Items("messages")</pre>
+  <p>Цена проверки оценена по разнице main и PR до и после появления #548 в main (27 и 29.12).</p>
+</section>
+<section id="gain">
+  <h2>Выигрыш на запросе 1,2 МБ</h2>
+  <figure>
+    <b>Быстрее на всех семи маршрутах, сильнее всего на responses</b>
+    <small>Миллисекунды одного ядра Apple M6 на запрос 1,2 МБ. <span style="color:var(--muted)">Серый — main 29.12</span>, <span style="color:var(--red)">красный — PR #479</span>. Провайдер и база заменены заглушками</small>
+    <svg viewBox="0 0 860 336" role="img" aria-label="Время роутера на запрос до и после по семи маршрутам"><text x="290" y="35" text-anchor="end">chat → AIR, ключ с бюджетом</text><rect x="304" y="14" width="316" height="13" fill="var(--muted)"/><text class="m" x="628" y="26">6,2</text><rect x="304" y="30" width="168" height="13" fill="var(--red)"/><text x="480" y="42" style="fill:var(--red);font-weight:600">3,3</text><text x="290" y="81" text-anchor="end">chat → OpenAI</text><rect x="304" y="60" width="275" height="13" fill="var(--muted)"/><text class="m" x="587" y="72">5,4</text><rect x="304" y="76" width="117" height="13" fill="var(--red)"/><text x="429" y="88" style="fill:var(--red);font-weight:600">2,3</text><text x="290" y="127" text-anchor="end">chat → Gemini</text><rect x="304" y="106" width="332" height="13" fill="var(--muted)"/><text class="m" x="644" y="118">6,5</text><rect x="304" y="122" width="184" height="13" fill="var(--red)"/><text x="496" y="134" style="fill:var(--red);font-weight:600">3,6</text><text x="290" y="173" text-anchor="end">messages → AIR, ключ с бюджетом</text><rect x="304" y="152" width="403" height="13" fill="var(--muted)"/><text class="m" x="715" y="164">7,9</text><rect x="304" y="168" width="219" height="13" fill="var(--red)"/><text x="531" y="180" style="fill:var(--red);font-weight:600">4,3</text><text x="290" y="219" text-anchor="end">messages → Anthropic</text><rect x="304" y="198" width="418" height="13" fill="var(--muted)"/><text class="m" x="730" y="210">8,2</text><rect x="304" y="214" width="168" height="13" fill="var(--red)"/><text x="480" y="226" style="fill:var(--red);font-weight:600">3,3</text><text x="290" y="265" text-anchor="end">responses → AIR, ключ с бюджетом</text><rect x="304" y="244" width="479" height="13" fill="var(--muted)"/><text class="m" x="791" y="256">9,4</text><rect x="304" y="260" width="204" height="13" fill="var(--red)"/><text x="516" y="272" style="fill:var(--red);font-weight:600">4,0</text><text x="290" y="311" text-anchor="end">responses → OpenAI</text><rect x="304" y="290" width="439" height="13" fill="var(--muted)"/><text class="m" x="751" y="302">8,6</text><rect x="304" y="306" width="133" height="13" fill="var(--red)"/><text x="445" y="318" style="fill:var(--red);font-weight:600">2,6</text></svg>
+  </figure>
+  <p>Временной памяти на запрос выделяется на 0–31 % меньше, в зависимости от маршрута.</p>
+</section>
+<section id="worse">
+  <h2>Где может стать хуже</h2>
+  <p class="lead">По скорости — нигде из проверенного. Цена в другом: у объекта есть правила, которые надо соблюдать.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Запрос</th><th class="n">chat → OpenAI, мс</th><th class="n">responses → OpenAI, мс</th></tr></thead>
+    <tbody><tr><td>Короткий вопрос, 200 байт</td><td class="n">0,144 → 0,143</td><td class="n">0,165 → 0,159</td></tr><tr><td>Обычный чат, 4 КБ</td><td class="n">0,156 → 0,148</td><td class="n">0,174 → 0,161</td></tr><tr><td>Чат подлиннее, около 40 КБ</td><td class="n">0,31 → 0,21</td><td class="n">0,43 → 0,24</td></tr><tr><td>20 тысяч коротких сообщений, 1,2 МБ</td><td class="n">8,2 → 3,1</td><td class="n">12,2 → 3,0</td></tr><tr><td>Одна картинка в base64, 1,2 МБ</td><td class="n">5,9 → 3,6</td><td class="n">7,2 → 2,9</td></tr><tr><td>Русский текст в виде <code>\u043f</code>, 1,2 МБ</td><td class="n">11,4 → 2,1</td><td class="n">9,8 → 2,4</td></tr><tr><td>Буква в виде <code>\u0053</code>, 1,2 МБ</td><td class="n">11,1 → 3,2</td><td class="n">11,9 → 3,9</td></tr><tr><td>Битый UTF-8 в теле, 1,2 МБ</td><td class="n">8,8 → 3,6</td><td class="n">10,1 → 4,0</td></tr></tbody></table></div>
+  <p>Слева main, справа #479, одно ядро Apple M6. Всего 8 видов тела на 6 маршрутах. На 200 байтах разница 0–7 %, это ничья. Памяти выделяется столько же или меньше. Исключение — тело 1,2 МБ с битым UTF-8 или буквами в виде <code>\u0053</code>: на Gemini его починка стоит лишней копии, около 1,2 МБ, битый UTF-8 — ещё и на chat → OpenAI. Загрузку файлов (multipart) и WebSocket отдельно не мерили.</p>
+  <h3>Что изменится в поведении</h3>
+  <ul class="list">
+    <li>Провайдер получит починенный текст: буквы вместо <code>\u0061</code>, знак замены вместо битого UTF-8, одно поле вместо повторённых. Смысл JSON тот же.</li>
+    <li>Огромное число вроде <code>1e999</code> больше не отключает правила, подсчёт токенов и лимит для всего запроса. Оно уходит как есть. На <code>/v1/messages</code> на него по-прежнему ответ 400.</li>
+    <li>На сообщение <code>null</code> по WebSocket роутер отвечает «Invalid JSON».</li>
+  </ul>
+  <h3>Чем рискуем в коде</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Риск</th><th>Что будет</th><th>Что защищает</th></tr></thead>
+    <tbody>
+      <tr><td>Прочитать тело после <code>Release()</code></td><td>Все, у кого этот объект, увидят пустое тело</td><td>Освобождаем, только когда повтора уже не будет. Кому тело нужно дольше, берёт <code>Keep()</code>. Одно такое место пропустили и нашли на ревью: перезапуск зациклившегося ответа, теперь на него есть тест</td></tr>
+      <tr><td>Поменять байты напрямую</td><td>Запомненные ответы станут неверными</td><td>Правки идут через объект и дают новый. Компилятор прямую запись не запретит</td></tr>
+      <tr><td>Ошибка в самом объекте</td><td>Ошибутся сразу все проверки, а не одна</td><td>21 fuzz-тест; старые реализации правил остались в тестах как эталон</td></tr>
+      <tr><td>Обращаться из двух горутин</td><td>Гонка: объект запоминает ответы без блокировок</td><td>Объектом пользуется только горутина запроса, тесты с <code>-race</code> проходят</td></tr>
+      <tr><td>Новая проверка разбирает <code>Bytes()</code> сама</td><td>Лишний проход вернётся</td><td>Только ревью</td></tr>
+    </tbody></table></div>
+</section>
+<section id="bytes">
+  <h2>Что осталось на байтах</h2>
+  <p class="lead">Четыре места, где объект не помогает: там нужно всё тело целиком или это не тело запроса.</p>
+<div class="tbl"><table><thead><tr><th>Место</th><th>Почему</th></tr></thead><tbody><tr><td>Перевод в формат другого API</td><td>Нужно прочитать всё и собрать новый документ. Дальше он снова становится объектом</td></tr><tr><td>Загрузка файлов (multipart)</td><td>Это не JSON. Объект только переносит байты</td></tr><tr><td>Ответы провайдера и кадры realtime</td><td>Это не тело запроса. Их читает <code>jsonscan</code></td></tr><tr><td>Скрытие данных в логах</td><td>Работает, только если включена запись тел запросов</td></tr></tbody></table></div>
+</section>
+<section id="next">
+  <h2>Что дальше</h2>
+  <ol class="steps">
+    <li><div><b>#479: единое тело</b><small>На него переведены все правила, модерация, подсчёт токенов, картинки, инструменты и WebSocket. +2173/−3914 строки без тестов. Тесты пройдены, нужно ревью</small></div></li>
+    <li><div><b>Прогнать на стенде</b><small>Цифры выше — время одного ядра с заглушками вместо провайдера и базы. Сколько запросов в секунду это даст, покажет только стенд</small></div></li>
+    <li><div><b>#559: не держать тело, пока идёт ответ</b><small>Сейчас тело лежит в памяти до конца ответа, и #479 этого не меняет. #559 включается флагом. После #479 его надо перенести на объект</small></div></li>
+  </ol>
+</section>
+</div>
+
+<script>
+/* вкладки */
+document.querySelectorAll('.tabs').forEach(nav => nav.addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  nav.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  const panels = [...nav.parentElement.children].filter(p => p.dataset && p.dataset.panel);
+  const stuck = nav.getBoundingClientRect().top <= (parseFloat(getComputedStyle(nav).top) || 0) + 1;
+  panels.forEach(p => p.hidden = p.dataset.panel !== b.dataset.tab);
+  const shown = panels.find(p => !p.hidden);
+  if (stuck && shown) scrollTo({top: shown.getBoundingClientRect().top + scrollY - nav.offsetHeight - 16});
+}));
+
+/* холст */
+document.querySelectorAll('.canvas').forEach(c => {
+  const inn = c.querySelector('.canvas-in'); let s = 1, x = 0, y = 0, d = null;
+  const apply = () => inn.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  const zoom = (k, cx, cy) => { const r = c.getBoundingClientRect(); cx ??= r.width / 2; cy ??= r.height / 2; const n = Math.min(6, Math.max(.4, s * k)); x = cx - (cx - x) * n / s; y = cy - (cy - y) * n / s; s = n; apply(); };
+  const bar = document.createElement('div'); bar.className = 'canvas-bar';
+  [['−', () => zoom(1 / 1.3)], ['+', () => zoom(1.3)], ['1:1', () => { s = 1; x = y = 0; apply(); }], ['⛶', () => { c.classList.toggle('full'); s = 1; x = y = 0; apply(); }]].forEach(([t, f]) => {
+    const b = document.createElement('button'); b.textContent = t; b.onclick = f; b.onpointerdown = e => e.stopPropagation(); bar.appendChild(b);
+  });
+  bar.lastChild.title = 'Полный экран'; c.appendChild(bar);
+  c.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey || c.classList.contains('full'))) return; e.preventDefault(); const r = c.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * .0016), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  c.addEventListener('pointerdown', e => { d = {x: e.clientX - x, y: e.clientY - y}; c.setPointerCapture(e.pointerId); c.classList.add('drag'); });
+  c.addEventListener('pointermove', e => { if (!d) return; x = e.clientX - d.x; y = e.clientY - d.y; apply(); });
+  const end = () => { d = null; c.classList.remove('drag'); };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && c.classList.contains('full')) { c.classList.remove('full'); s = 1; x = y = 0; apply(); } });
+});
+
+/* блоки на выбор */
+(() => {
+  const blocks = [...document.querySelectorAll('.choice')]; if (!blocks.length) return;
+  const picked = {};
+  blocks.forEach(c => {
+    const opts = [...c.querySelectorAll(':scope>[data-opt]')], bar = document.createElement('div'); bar.className = 'choice-bar';
+    const set = name => { opts.forEach(o => o.hidden = o.dataset.opt !== name); bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name)); picked[c.dataset.choice] = name; if (parent !== window) parent.postMessage({rl: 'choice', block: c.dataset.choice, opt: name}, '*'); };
+    opts.forEach(o => { const b = document.createElement('button'); b.textContent = o.dataset.opt; b.onclick = () => set(b.textContent); bar.appendChild(b); });
+    c.prepend(bar); set(opts[0].dataset.opt);
+  });
+  const copy = document.createElement('button'); copy.className = 'choice-copy'; copy.textContent = 'Скопировать выбор';
+  copy.onclick = async () => { const t = Object.entries(picked).map(([k, v]) => k + ' = ' + v).join('; '); try { await navigator.clipboard.writeText(t); copy.textContent = 'Скопировано'; } catch (e) { copy.textContent = t; } };
+  document.body.appendChild(copy);
+})();
+</script>
+</body>
+</html>
