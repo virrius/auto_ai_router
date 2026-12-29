@@ -216,6 +216,70 @@ details.sub>.in>h3:not(:first-child){margin-top:8px}
   </ul>
 </section>
 
+<section id="map">
+  <h2>Где эта граница на пути запроса</h2>
+  <p class="lead">Слева от границы AIR ещё может отправить запрос заново. Справа он сам обращается к провайдеру только в двух случаях: защита от зацикливания и продолжение Gemini.</p>
+  <p class="cap">Путь одного запроса через AIR; пунктиром — режимы, выключенные по умолчанию</p>
+  <div class="canvas"><div class="canvas-in">
+  <svg viewBox="0 0 1516 646" role="img" aria-label="Путь запроса через AIR: четыре этапа, режимы на каждом и граница, после которой повтора нет">
+<rect class="zone" x="14" y="14" width="302" height="582" rx="10"></rect><text class="m" x="30" y="40">1 · до отправки</text>
+<rect class="zone" x="356" y="14" width="562" height="582" rx="10"></rect><text class="m" x="372" y="40">2 · ждём провайдера</text>
+<rect class="zone" x="956" y="14" width="282" height="582" rx="10"></rect><text class="m" x="972" y="40">3 · клиент получает</text>
+<rect class="zone" x="1250" y="14" width="252" height="582" rx="10"></rect><text class="m" x="1266" y="40">4 · после ответа</text>
+<g><rect class="box" x="30" y="60" width="270" height="62" rx="6"></rect><text font-weight="600" x="44" y="87">Ключ, модель, лимиты</text><text class="m" x="44" y="106">кто спрашивает и что ему можно</text></g>
+<g><rect class="box" x="30" y="144" width="270" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="44" y="161">особый случай</text><text font-weight="600" x="44" y="179">История диалога</text><text class="m" x="44" y="195">подставляем прошлые ходы</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="30" y="228" width="270" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="44" y="245">выключено по умолчанию</text><text font-weight="600" x="44" y="263">Модерация</text><text class="m" x="44" y="279">ждём проверку до отправки</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="30" y="312" width="270" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="44" y="329">выключено по умолчанию</text><text font-weight="600" x="44" y="347">Описание картинок</text><text class="m" x="44" y="363">ждём описания от другой модели</text></g>
+<g><rect class="box" x="30" y="396" width="270" height="62" rx="6"></rect><text font-weight="600" x="44" y="423">Выбор аккаунта</text><text class="m" x="44" y="442">какой провайдер ответит</text></g>
+<g><rect class="box" x="30" y="480" width="270" height="62" rx="6"></rect><text font-weight="600" x="44" y="507">Резерв бюджета</text><text class="m" x="44" y="526">не хватает денег — отказ</text></g>
+<g><rect class="box" style="stroke-width:2.4" x="372" y="480" width="250" height="62" rx="6"></rect><text font-weight="600" x="386" y="507">Отправка провайдеру</text><text class="m" x="386" y="526">полный запрос в памяти</text></g>
+<g><rect class="box focus" x="372" y="396" width="250" height="62" rx="6"></rect><text font-weight="600" x="386" y="423">Не вышло</text><text class="m" x="386" y="442">ошибка, обрыв, молчание</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="372" y="260" width="250" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="386" y="277">выключено по умолчанию</text><text font-weight="600" x="386" y="295">Резервный узел</text><text class="m" x="386" y="311">последняя попытка</text></g>
+<g><rect class="box" x="372" y="144" width="250" height="62" rx="6"></rect><text font-weight="600" x="386" y="171">Ошибка клиенту</text><text class="m" x="386" y="190">попытки кончились</text></g>
+<g><rect class="box" x="652" y="60" width="250" height="62" rx="6"></rect><text font-weight="600" x="666" y="87">Поток: первое событие</text><text class="m" x="666" y="106">проверяем, не ошибка ли это</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="652" y="144" width="250" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="666" y="161">выключено по умолчанию</text><text font-weight="600" x="666" y="179">Лимит первого токена</text><text class="m" x="666" y="195">долго молчит — другой аккаунт</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="652" y="228" width="250" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="666" y="245">выключено по умолчанию</text><text font-weight="600" x="666" y="263">Поиск силами AIR</text><text class="m" x="666" y="279">модель → поиск → снова модель</text></g>
+<g><rect class="box" x="652" y="340" width="250" height="62" rx="6"></rect><text font-weight="600" x="666" y="367">Целиком: весь ответ</text><text class="m" x="666" y="386">клиент ждёт до конца</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="652" y="424" width="250" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="666" y="441">выключено по умолчанию</text><text font-weight="600" x="666" y="459">Целиком, внутри поток</text><text class="m" x="666" y="475">AIR сам собирает ответ</text></g>
+<g><rect class="box" x="972" y="60" width="250" height="62" rx="6"></rect><text font-weight="600" x="986" y="87">Текст по мере генерации</text><text class="m" x="986" y="106">отдаём сразу, как пришло</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="972" y="144" width="250" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="986" y="161">выключено по умолчанию</text><text font-weight="600" x="986" y="179">Защита от зацикливания</text><text class="m" x="986" y="195">перезапуск, пока рассуждает</text></g>
+<g><rect class="box" x="972" y="228" width="250" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="986" y="245">особый случай</text><text font-weight="600" x="986" y="263">Продолжение Gemini</text><text class="m" x="986" y="279">упёрлись в длину — просим ещё</text></g>
+<g><rect class="box" x="972" y="340" width="250" height="62" rx="6"></rect><text font-weight="600" x="986" y="367">Весь ответ сразу</text><text class="m" x="986" y="386">одним куском</text></g>
+<g><rect class="box focus" x="972" y="424" width="250" height="62" rx="6"></rect><text font-weight="600" x="986" y="451">Обрыв посреди потока</text><text class="m" x="986" y="470">у клиента часть ответа</text></g>
+<g><rect class="box focus" x="972" y="508" width="250" height="62" rx="6"></rect><text font-weight="600" x="986" y="535">Клиент отключился</text><text class="m" x="986" y="554">запрос к провайдеру обрываем</text></g>
+<g><rect class="box" style="stroke-width:2.4" x="1266" y="60" width="220" height="62" rx="6"></rect><text font-weight="600" x="1280" y="87">Списание</text><text class="m" x="1280" y="106">расход и журнал</text></g>
+<g><rect class="box" x="1266" y="228" width="220" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="1280" y="245">особый случай</text><text font-weight="600" x="1280" y="263">Сохранение ответа</text><text class="m" x="1280" y="279">если просили store</text></g>
+<g opacity=".62"><rect class="box" stroke-dasharray="5 4" x="1266" y="508" width="220" height="62" rx="6"></rect><text class="m" style="font-size:11px" x="1280" y="525">выключено по умолчанию</text><text font-weight="600" x="1280" y="543">Дочитывание</text><text class="m" x="1280" y="559">узнаём точный расход</text></g>
+<path class="ar" d="M165,122 L165,142"></path>
+<path class="ar" d="M165,206 L165,226"></path>
+<path class="ar" d="M165,290 L165,310"></path>
+<path class="ar" d="M165,374 L165,394"></path>
+<path class="ar" d="M165,458 L165,478"></path>
+<path class="ar" d="M300,511 L370,511"></path>
+<path class="ar" style="stroke:var(--red)" d="M497,480 L497,460"></path>
+<path class="ar" style="stroke:var(--red)" d="M372,427 L302,427"></path>
+<text class="m" x="337" y="418" text-anchor="middle">повтор</text>
+<path class="ar" d="M497,396 L497,324"></path>
+<text class="m" x="507" y="364">3 попытки прошли</text>
+<path class="ar" d="M497,260 L497,208"></path>
+<path fill="none" stroke="var(--muted)" stroke-width="1.3" d="M622,511 L637,511 L637,91"></path>
+<path class="ar" d="M637,91 L650,91"></path>
+<path class="ar" d="M637,371 L650,371"></path>
+<path fill="none" stroke="var(--muted)" stroke-width="1.3" d="M777,122 L777,144 M777,206 L777,228 M777,402 L777,424 M1097,122 L1097,144 M1097,206 L1097,228"></path>
+<path class="ar" d="M777,290 L777,338"></path>
+<text class="m" x="787" y="319">ждём все шаги</text>
+<path class="ar" d="M902,91 L970,91"></path>
+<path class="ar" d="M902,371 L970,371"></path>
+<path class="ar" d="M1222,91 L1264,91"></path>
+<path fill="none" stroke="var(--muted)" stroke-width="1.3" d="M1222,371 L1244,371 L1244,91"></path>
+<path fill="none" stroke="var(--muted)" stroke-width="1.3" d="M1376,122 L1376,228"></path>
+<path class="ar" d="M1222,539 L1264,539"></path>
+<path fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="8 5" d="M937,14 L937,612"></path>
+<text style="fill:var(--red);font-weight:600" x="937" y="634" text-anchor="middle">граница: клиент получил первый кусок ответа</text>
+  </svg>
+  </div></div>
+</section>
+
 <section id="cases">
   <h2>Сколько живёт запрос в каждом случае</h2>
   <p class="lead">Почти всегда — до начала ответа. Дольше — только там, где AIR сам может отправить запрос ещё раз.</p>
